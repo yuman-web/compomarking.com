@@ -1,0 +1,486 @@
+import React, { useState } from 'react';
+import { 
+  BookOpen, 
+  CheckCircle2, 
+  AlertCircle, 
+  TrendingUp, 
+  PenTool, 
+  FileText, 
+  Award, 
+  Star,
+  Quote,
+  ArrowRight,
+  Lightbulb,
+  XCircle
+} from 'lucide-react';
+
+// --- 数据源 (Data Source) ---
+const reportData = {
+  score: 29,
+  totalScore: 40,
+  breakdown: {
+    content: {
+      score: 15,
+      total: 20,
+      areas: [
+        { name: "主题切题性", band: 5, max: 5 },
+        { name: "情节合理完整", band: 5, max: 5 },
+        { name: "内容充实度", band: 3, max: 5 },
+        { name: "故事趣味性", band: 4, max: 5 }
+      ]
+    },
+    language: {
+      score: 14,
+      total: 20,
+      areas: [
+        { name: "错别字与标点", band: 3, max: 5 },
+        { name: "句子通顺度", band: 3, max: 5 },
+        { name: "词汇丰富度", band: 4, max: 5 },
+        { name: "结构与详略", band: 5, max: 5 }
+      ]
+    }
+  },
+  detailedFeedback: {
+    content: {
+      pros: [
+        "非常切题，能够很好地根据六幅图画串联起一个完整的故事。",
+        "加入了合理的心理描写（比如担心外卖引来蚊虫），让故事更有逻辑。",
+        "结尾部分对于“责任感”的反思很到位。"
+      ],
+      cons: [
+        "描写部分字数稍显不足。",
+        "心理描写可以更细致（例如弟弟偷吃时的具体感觉）。"
+      ]
+    },
+    language: {
+      pros: [
+        "成语储备量很棒，使用了“一五一十”、“来龙去脉”等高级词汇。",
+        "分段非常清晰。"
+      ],
+      cons: [
+        "出现明显的笔误（如：跑路/道路，十万/千万）。",
+        "部分句子语序混乱，甚至逻辑相反（如：邻居回来后不可以交给他问）。"
+      ]
+    }
+  },
+  teacherNote: "同学，你的成语储备量在同龄人中是很棒的！你能运用“一五一十”、“来龙去脉”这样高级的词汇，说明平时积累得很好。但是，这篇作文中有很多因为粗心造成的“低级错误”（错别字和语序问题），这让你丢了不少冤枉分。如果能在写完后花5分钟通读检查一遍，把那些不通顺的句子改顺，把错别字改正，这篇作文完全可以拿到33分以上的高分。加油，下次一定要记得检查！",
+  grammarErrors: [
+    { type: "语序/用词", original: "他踏着轻快的脚步，往回家的跑路走去。", corrected: "他踏着轻快的脚步，走在回家的小路上。", explanation: "“跑路”指逃跑，应为“小路”。语序调整更自然。" },
+    { type: "不通顺/逻辑", original: "如果邻居很迟才回家，那为送货人员就要把外卖放在家外...", corrected: "如果邻居很迟才回家，送货人员就要把外卖放在门外...", explanation: "“那为”多余，“家外”改为“门外”。" },
+    { type: "逻辑混乱", original: "邻居回来后不可以交给他问。", corrected: "等邻居回来后，我会转交给她。", explanation: "原句意思完全相反且不通顺。" },
+    { type: "错别字", original: "你十万不能拿。", corrected: "你千万不能拿。", explanation: "“十万”是数字，“千万”表示务必。" },
+    { type: "定语误用", original: "看到弟弟玩得很津津有味", corrected: "看到弟弟玩得津津有味", explanation: "“津津有味”前不需要加“很”。" },
+    { type: "语序/冗余", original: "狼吞虎咽地吃了好起来。", corrected: "狼吞虎咽地吃了起来。", explanation: "“好起来”是病情好转，动作开始应用“起来”。" },
+    { type: "错别字", original: "王阿姨就后家了。", corrected: "王阿姨就回家了。", explanation: "笔误，“后”应为“回”。" },
+    { type: "用词不当", original: "事情的经果。", corrected: "事情的经过。", explanation: "应为“经过”。" },
+    { type: "错别字", original: "青任感，作事", corrected: "责任感，做事", explanation: "笔误修正。" }
+  ],
+  goodPhrases: [
+    "脱缰的野马", "争先恐后", "踏着轻快的脚步", "津津有味", 
+    "当成了耳边风", "不知不觉", "狼吞虎咽", "目瞪口呆", 
+    "大惊失色", "不知所措", "来龙去脉 / 一五一十", "语重心长", "一朝被蛇咬，十年怕井绳"
+  ],
+  emotionUpgrades: [
+    { category: "担心/焦虑", basic: "怎么办", advanced: "心急如焚，像热锅上的蚂蚁；心里七上八下，忐忑不安。" },
+    { category: "愧疚/后悔", basic: "低着头", advanced: "羞愧得面红耳赤，恨不得找个地洞钻进去；感到无地自容。" },
+    { category: "饥饿", basic: "肚子饿", advanced: "肚子唱起了“空城计”；饥肠辘辘。" }
+  ],
+  essayParagraphs: [
+    [
+      { text: "下课铃声响了，同学们都像", pinyin: "xià kè líng shēng xiǎng le ， tóng xué men dōu xiàng", type: "normal" },
+      { text: "脱缰的野马", pinyin: "tuō jiāng de yě mǎ", type: "good", note: "比喻生动：形容充满活力的学生" },
+      { text: "一般，争先恐后地冲出课室。小文也不例外，他背起书包，", pinyin: "yì bān ， zhēng xiān kǒng hòu de chōng chū kè shì 。 xiǎo wén yě bú lì wài ， tā bēi qǐ shū bāo ，", type: "normal" },
+      { text: "踏着轻快的脚步", pinyin: "tà zhe qīng kuài de jiǎo bù", type: "good", note: "动作描写：体现心情愉快" },
+      { text: "，哼着小曲走在回家的路上。", pinyin: "， hēng zhe xiǎo qǔ zǒu zài huí jiā de lù shang 。", type: "normal" }
+    ],
+    [
+      { text: "当小文走到家门口时，发现邻居王阿姨家门口放着一份外卖，可是王阿姨并不在家。小文心想：如果王阿姨很晚才回来，这盒香喷喷的外卖肯定会引来许多蚂蚁和蚊虫，甚至变质。俗话说“远亲不如近邻”，我应该帮帮她。", 
+        pinyin: "dāng xiǎo wén zǒu dào jiā mén kǒu shí ， fā xiàn lín jū wáng ā yí jiā mén kǒu fàng zhe yí fèn wài mài ， kě shì wáng ā yí bìng bù zài jiā 。 xiǎo wén xīn xiǎng ： rú guǒ wáng ā yí hěn wǎn cái huí lái ， zhè hé xiāng pēn pēn de wài mài kěn dìng huì yǐn lái xǔ duō mǎ yǐ hé wén chóng ， shèn zhì biàn zhì 。 sú huà shuō “ yuǎn qīn bù rú jìn lín ” ， wǒ yīng gāi bāng bang tā 。", type: "normal" }
+    ],
+    [
+      { text: "想到这里，小文决定帮王阿姨代收外卖。他走上前，指着邻居家的门，对送货员说：“叔叔，我的邻居现在不在家，您可以把外卖先交给我，等她回来后，我一定会", 
+        pinyin: "xiǎng dào zhè lǐ ， xiǎo wén jué dìng bāng wáng ā yí dài shōu wài mài 。 tā zǒu shàng qián ， zhǐ zhe lín jū jiā de mén ， duì sòng huò yuán shuō ： “ shū shu ， wǒ de lín jū xiàn zài bú zài jiā ， nín kě yǐ bǎ wài mài xiān jiāo gěi wǒ ， děng tā huí lái hòu ， wǒ yí dìng huì", type: "normal" },
+      { text: "亲手转交给她", pinyin: "qīn shǒu zhuǎn jiāo gěi tā", type: "fix", note: "逻辑修正：原句“不可以交给他问”语义混乱" },
+      { text: "。” 送货员听了，微笑着点了点头，把外卖递给了小文。", pinyin: "。 ” sòng huò yuán tīng le ， wēi xiào zhe diǎn le diǎn tóu ， bǎ wài mài dì gěi le xiǎo wén 。", type: "normal" }
+    ],
+    [
+      { text: "小文拎着外卖走进家门，看到年幼的弟弟正在客厅里玩积木，玩得", pinyin: "xiǎo wén līn zhe wài mài zǒu jìn jiā mén ， kàn dào nián yòu de dì di zhèng zài kè tīng lǐ wán jī mù ， wán de", type: "normal" },
+      { text: "津津有味", pinyin: "jīn jīn yǒu wèi", type: "good", note: "成语：形容兴味浓厚" },
+      { text: "。小文把外卖放在桌子上，严肃地对弟弟说：“弟弟，这是隔壁王阿姨的外卖，我放在桌子上，你", pinyin: "。 xiǎo wén bǎ wài mài fàng zài zhuō zi shang ， yán sù de duì dì di shuō ： “ dì di ， zhè shì gé bì wáng ā yí de wài mài ， wǒ fàng zài zhuō zi shang ， nǐ", type: "normal" },
+      { text: "千万", pinyin: "qiān wàn", type: "fix", note: "错别字修正：原为“十万”" },
+      { text: "不能碰哦！”说完，他就回房间做功课去了。可是，年幼无知的弟弟却把哥哥的话", pinyin: "bù néng pèng ò ！ ” shuō wán ， tā jiù huí fáng jiān zuò gōng kè qù le 。 kě shì ， nián yòu wú zhī de dì di què bǎ gē ge de huà", type: "normal" },
+      { text: "当成了耳边风", pinyin: "dāng chéng le ěr biān fēng", type: "good", note: "惯用语：完全不听劝告" },
+      { text: "。", pinyin: "。", type: "normal" }
+    ],
+    [
+      { text: "一分钟，两分钟……", pinyin: "yī fēn zhōng ， liǎng fēn zhōng ……", type: "normal" },
+      { text: "不知不觉", pinyin: "bù zhī bù jué", type: "good", note: "成语：没有察觉到" },
+      { text: "一个小时过去了。弟弟玩累了，肚子也不争气地唱起了“空城计”。他看到桌子上那袋香气扑鼻的外卖，馋得", pinyin: "yí gè xiǎo shí guò qù le 。 dì di wán lèi le ， dù zi yě bù zhēng qì de chàng qǐ le “ kōng chéng jì ” 。 tā kàn dào zhuō zi shang nà dài xiāng qì pū bí de wài mài ， chán de", type: "normal" },
+      { text: "垂涎三尺", pinyin: "chuí xián sān chǐ", type: "good", note: "成语：形容极度贪婪或想吃" },
+      { text: "。他心想：反正这是哥哥拿回来的，我吃一点点应该没关系吧？于是，弟弟爬上椅子，打开包装，", pinyin: "。 tā xīn xiǎng ： fǎn zhèng zhè shì gē ge ná huí lái de ， wǒ chī yì diǎn diǎn yīng gāi méi guān xi ba ？ yú shì ， dì di pá shàng yǐ zi ， dǎ kāi bāo zhuāng ，", type: "normal" },
+      { text: "狼吞虎咽", pinyin: "láng tūn hǔ yàn", type: "good", note: "成语：形容吃东西又猛又急" },
+      { text: "地大吃起来。", pinyin: "de dà chī qǐ lái 。", type: "fix", note: "语序修正：原为“吃了好起来”" } 
+    ],
+    [
+      { text: "又过了一会儿，门外传来了脚步声，原来是王阿姨回来了。小文听到声音，连忙冲到客厅准备拿外卖。然而，眼前的景象让他", pinyin: "yòu guò le yí huì r ， mén wài chuán lái le jiǎo bù shēng ， yuán lái shì wáng ā yí huí lái le 。 xiǎo wén tīng dào shēng yīn ， lián máng chōng dào kè tīng zhǔn bèi ná wài mài 。 rán ér ， yǎn qián de jǐng xiàng ràng tā", type: "normal" },
+      { text: "目瞪口呆", pinyin: "mù dèng kǒu dāi", type: "good", note: "成语：形容受惊而发愣" },
+      { text: "——外卖已经被弟弟吃了一大半！小文瞬间", pinyin: "—— wài mài yǐ jīng bèi dì di chī le yí dà bàn ！ xiǎo wén shùn jiān", type: "normal" },
+      { text: "吓得脸青唇白", pinyin: "xià de liǎn qīng chún bái", type: "good", note: "好词：形容非常惊恐" },
+      { text: "，心里像有十五个吊桶打水——", pinyin: "， xīn lǐ xiàng yǒu shí wǔ gè diào tǒng dǎ shuǐ ——", type: "normal" },
+      { text: "七上八下", pinyin: "qī shàng bā xià", type: "good", note: "歇后语：形容心情不安" },
+      { text: "。他心想：惨了！惨了！我该怎么向王阿姨交代？", pinyin: "。 tā xīn xiǎng ： cǎn le ！ cǎn le ！ wǒ gāi zěn me xiàng wáng ā yí jiāo dài ？", type: "normal" }
+    ],
+    [
+      { text: "小文看着王阿姨站在门口，知道无法隐瞒，只好硬着头皮走出去。他", pinyin: "xiǎo wén kàn zhe wáng ā yí zhàn zài mén kǒu ， zhī dào wú fǎ yǐn mán ， zhǐ hǎo yìng zhe tóu pí zǒu chū qù 。 tā", type: "normal" },
+      { text: "羞愧得满脸通红", pinyin: "xiū kuì de mǎn liǎn tōng hóng", type: "good", note: "神态描写：表现内疚" },
+      { text: "，低着头，把事情的", pinyin: "， dī zhe tóu ， bǎ shì qing de", type: "normal" },
+      { text: "来龙去脉一五一十", pinyin: "lái lóng qù mài yī wǔ yī shí", type: "good", note: "成语：事情的前因后果/详尽叙述" },
+      { text: "地告诉了王阿姨，并连连道歉。王阿姨看着小文诚恳的样子，并没有责怪他，而是", pinyin: "de gào su le wáng ā yí ， bìng lián lián dào qiàn 。 wáng ā yí kàn zhe xiǎo wén chéng kěn de yàng zi ， bìng méi yǒu zé guài tā ， ér shì", type: "normal" },
+      { text: "语重心长", pinyin: "yǔ zhòng xīn cháng", type: "good", note: "成语：言辞诚恳，情意深长" },
+      { text: "地说：“小文，阿姨原谅你。但是，答应别人的事就要负责到底，既然保管了东西，就要看管好，不能马虎。”", pinyin: "de shuō ： “ xiǎo wén ， ā yí yuán liàng nǐ 。 dàn shì ， dā yìng bié rén de shì jiù yào fù zé dào dǐ ， jì rán bǎo guǎn le dōng xi ， jiù yào kān guǎn hǎo ， bù néng mǎ hu 。 ”", type: "normal" }
+    ],
+    [
+      { text: "“", pinyin: "“", type: "normal" },
+      { text: "经一事，长一智", pinyin: "jīng yí shì ， zhǎng yí zhì", type: "good", note: "谚语：亲身经历后增长智慧" },
+      { text: "。”经过这件事，小文深刻地明白了一个道理：受人之托，忠人之事。他暗暗下定决心，以后做事一定要更有责任感，绝不再重蹈覆辙。", pinyin: "。 ” jīng guò zhè jiàn shì ， xiǎo wén shēn kè de míng bai le yí gè dào lǐ ： shòu rén zhī tuō ， zhōng rén zhī shì 。 tā àn àn xià dìng jué xīn ， yǐ hòu zuò shì yí dìng yào gèng yǒu zé rèn gǎn ， jué bú zài chóng dǎo fù zhé 。", type: "normal" }
+    ]
+  ]
+};
+
+// --- 组件 (Components) ---
+
+const ProgressBar = ({ label, value, max, colorClass }) => (
+  <div className="mb-3">
+    <div className="flex justify-between text-sm mb-1">
+      <span className="font-medium text-slate-700">{label}</span>
+      <span className="text-slate-500 font-mono">Band {value}</span>
+    </div>
+    <div className="w-full bg-slate-200 rounded-full h-2.5">
+      <div 
+        className={`h-2.5 rounded-full ${colorClass}`} 
+        style={{ width: `${(value / max) * 100}%` }}
+      ></div>
+    </div>
+  </div>
+);
+
+const TabButton = ({ active, onClick, icon: Icon, label }) => (
+  <button
+    onClick={onClick}
+    className={`flex items-center gap-2 px-4 py-3 text-sm font-medium transition-colors border-b-2 ${
+      active 
+        ? 'border-blue-600 text-blue-600 bg-blue-50' 
+        : 'border-transparent text-slate-500 hover:text-slate-700 hover:bg-slate-50'
+    }`}
+  >
+    <Icon size={18} />
+    <span className="hidden sm:inline">{label}</span>
+  </button>
+);
+
+const FeedbackCard = ({ title, items, type }) => (
+  <div className={`p-4 rounded-xl border ${type === 'pros' ? 'bg-emerald-50 border-emerald-100' : 'bg-rose-50 border-rose-100'}`}>
+    <h4 className={`font-bold mb-3 flex items-center gap-2 ${type === 'pros' ? 'text-emerald-700' : 'text-rose-700'}`}>
+      {type === 'pros' ? <CheckCircle2 size={20} /> : <AlertCircle size={20} />}
+      {title}
+    </h4>
+    <ul className="space-y-2">
+      {items.map((item, idx) => (
+        <li key={idx} className={`text-sm leading-relaxed flex items-start gap-2 ${type === 'pros' ? 'text-emerald-800' : 'text-rose-800'}`}>
+          <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-current shrink-0" />
+          {item}
+        </li>
+      ))}
+    </ul>
+  </div>
+);
+
+// 新增：PinyinRuby 组件 (New PinyinRuby Component)
+const PinyinRuby = ({ text, pinyin, type, note }) => {
+  const chars = text.split('');
+  const pinyins = pinyin.trim().split(/\s+/);
+
+  // 样式定义
+  let bgClass = '';
+  let borderClass = '';
+  let textClass = 'text-slate-800';
+  let cursorClass = '';
+  let tooltipColor = '';
+  
+  if (type === 'good') {
+    bgClass = 'bg-emerald-100 group-hover:bg-emerald-200';
+    borderClass = 'border-b-2 border-emerald-200';
+    textClass = 'text-emerald-900';
+    cursorClass = 'cursor-help group';
+    tooltipColor = 'bg-emerald-800';
+  } else if (type === 'fix') {
+    // 错误处高亮：用户要求移除黄色高亮，这里改为无背景样式，使其像普通文本
+    bgClass = ''; // 移除 bg-yellow-300
+    borderClass = ''; // 移除 border-yellow-500
+    textClass = 'text-slate-800'; // 普通文本颜色
+    cursorClass = ''; // 移除鼠标手势，看起来就像普通文本
+    // 不设置 tooltipColor，因为没有视觉提示，tooltip 实际上被禁用了
+  }
+
+  // 简单渲染：如果长度对不上，就整个渲染，否则逐字渲染
+  // 对于标点符号，通常不需要拼音，或者拼音数组里会有对应的占位
+  const renderContent = () => {
+    // 简单容错：如果拼音数量和汉字数量差别太大，就渲染整个词块
+    // 但是这里为了美观，尽量逐字渲染
+    return chars.map((char, i) => (
+      <ruby key={i} className="mx-[1px] font-normal">
+        {char}
+        <rt className="text-[10px] text-slate-500 font-sans leading-none opacity-80 select-none pb-0.5">{pinyins[i] || ''}</rt>
+      </ruby>
+    ));
+  };
+
+  if (type === 'normal') {
+    return <span>{renderContent()}</span>;
+  }
+
+  return (
+    <span className={`${cursorClass} relative inline-block mx-0.5 rounded-sm px-0.5 transition-colors ${bgClass} ${borderClass}`}>
+      <span className={textClass}>
+        {renderContent()}
+      </span>
+      {/* Tooltip */}
+      {note && bgClass && ( // 只有在有背景样式(即 good type)时才显示 tooltip，否则看起来很怪
+        <span className={`pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-1 w-48 p-2 ${tooltipColor} text-white text-xs rounded shadow-lg opacity-0 group-hover:opacity-100 transition-opacity z-20 text-center leading-normal`}>
+          {note}
+          <svg className={`absolute ${type === 'good' ? 'text-emerald-800' : 'text-yellow-800'} h-2 w-full left-0 top-full`} x="0px" y="0px" viewBox="0 0 255 255"><polygon className="fill-current" points="0,0 127.5,127.5 255,0"/></svg>
+        </span>
+      )}
+    </span>
+  );
+};
+
+export default function EssayFeedbackApp() {
+  const [activeTab, setActiveTab] = useState('overview');
+
+  return (
+    <div className="min-h-screen bg-slate-100 font-sans text-slate-800 pb-10">
+      
+      {/* Header */}
+      <header className="bg-white border-b border-slate-200 sticky top-0 z-10 shadow-sm">
+        <div className="max-w-4xl mx-auto px-4 h-16 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="bg-blue-600 text-white p-2 rounded-lg">
+              <FileText size={24} />
+            </div>
+            <div>
+              <h1 className="font-bold text-lg leading-tight">华文作文批改报告</h1>
+              <p className="text-xs text-slate-500">学生：小文 (模拟) | 日期：2023-10-27</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <div className="text-right hidden sm:block">
+              <div className="text-xs text-slate-500 uppercase tracking-wider font-semibold">Total Score</div>
+              <div className="font-bold text-2xl text-blue-600">{reportData.score} <span className="text-sm text-slate-400">/ {reportData.totalScore}</span></div>
+            </div>
+            <div className="sm:hidden font-bold text-xl text-blue-600">{reportData.score}</div>
+          </div>
+        </div>
+      </header>
+
+      {/* Navigation */}
+      <nav className="bg-white border-b border-slate-200 shadow-sm">
+        <div className="max-w-4xl mx-auto px-4 flex overflow-x-auto no-scrollbar">
+          <TabButton active={activeTab === 'overview'} onClick={() => setActiveTab('overview')} icon={TrendingUp} label="成绩概览" />
+          <TabButton active={activeTab === 'feedback'} onClick={() => setActiveTab('feedback')} icon={BookOpen} label="详细点评" />
+          <TabButton active={activeTab === 'grammar'} onClick={() => setActiveTab('grammar')} icon={XCircle} label="语法诊所" />
+          <TabButton active={activeTab === 'vocab'} onClick={() => setActiveTab('vocab')} icon={Star} label="词汇百宝箱" />
+          <TabButton active={activeTab === 'essay'} onClick={() => setActiveTab('essay')} icon={PenTool} label="范文赏析" />
+        </div>
+      </nav>
+
+      {/* Content Area */}
+      <main className="max-w-4xl mx-auto px-4 py-6">
+        
+        {/* VIEW: OVERVIEW */}
+        {activeTab === 'overview' && (
+          <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
+            {/* Score Cards */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
+                <div className="flex justify-between items-end mb-4">
+                  <h3 className="text-lg font-bold text-slate-800">内容 (Content)</h3>
+                  <span className="text-2xl font-bold text-emerald-600">{reportData.breakdown.content.score}<span className="text-sm text-slate-400">/20</span></span>
+                </div>
+                {reportData.breakdown.content.areas.map((area, idx) => (
+                  <ProgressBar key={idx} label={area.name} value={area.band} max={5} colorClass="bg-emerald-500" />
+                ))}
+              </div>
+              <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
+                <div className="flex justify-between items-end mb-4">
+                  <h3 className="text-lg font-bold text-slate-800">语言与结构 (Language)</h3>
+                  <span className="text-2xl font-bold text-indigo-600">{reportData.breakdown.language.score}<span className="text-sm text-slate-400">/20</span></span>
+                </div>
+                {reportData.breakdown.language.areas.map((area, idx) => (
+                  <ProgressBar key={idx} label={area.name} value={area.band} max={5} colorClass="bg-indigo-500" />
+                ))}
+              </div>
+            </div>
+
+            {/* Teacher's Note */}
+            <div className="bg-gradient-to-r from-blue-50 to-indigo-50 p-6 rounded-2xl border border-blue-100 relative overflow-hidden">
+              <Quote className="absolute top-4 right-4 text-blue-200" size={80} />
+              <h3 className="font-bold text-blue-900 mb-2 flex items-center gap-2 relative z-10">
+                <Award className="text-blue-600" /> 老师寄语
+              </h3>
+              <p className="text-blue-900 leading-relaxed relative z-10">
+                {reportData.teacherNote}
+              </p>
+            </div>
+          </div>
+        )}
+
+        {/* VIEW: DETAILED FEEDBACK */}
+        {activeTab === 'feedback' && (
+          <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
+            <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
+              <h3 className="text-xl font-bold mb-4 flex items-center gap-2">
+                <span className="w-2 h-8 bg-emerald-500 rounded-full"></span>
+                内容 (Content)
+              </h3>
+              <div className="grid md:grid-cols-2 gap-4">
+                <FeedbackCard title="优点" type="pros" items={reportData.detailedFeedback.content.pros} />
+                <FeedbackCard title="改进建议" type="cons" items={reportData.detailedFeedback.content.cons} />
+              </div>
+            </div>
+
+            <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
+              <h3 className="text-xl font-bold mb-4 flex items-center gap-2">
+                <span className="w-2 h-8 bg-indigo-500 rounded-full"></span>
+                语言与结构 (Language & Organisation)
+              </h3>
+              <div className="grid md:grid-cols-2 gap-4">
+                <FeedbackCard title="优点" type="pros" items={reportData.detailedFeedback.language.pros} />
+                <FeedbackCard title="需要改进" type="cons" items={reportData.detailedFeedback.language.cons} />
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* VIEW: GRAMMAR CLINIC */}
+        {activeTab === 'grammar' && (
+          <div className="space-y-4 animate-in fade-in slide-in-from-bottom-4 duration-500">
+             <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 flex items-start gap-3">
+                <Lightbulb className="text-amber-600 shrink-0 mt-0.5" />
+                <p className="text-amber-800 text-sm">
+                  <strong>提示：</strong> 以下是本次作文中出现的典型错误。请仔细对比“原句”和“改正”，并阅读解析，避免下次再犯。
+                </p>
+             </div>
+
+            {reportData.grammarErrors.map((error, idx) => (
+              <div key={idx} className="bg-white p-5 rounded-xl shadow-sm border border-slate-200 hover:border-blue-300 transition-colors">
+                <div className="flex items-center gap-2 mb-3">
+                  <span className="px-2 py-1 bg-rose-100 text-rose-700 text-xs font-bold rounded uppercase">{error.type}</span>
+                </div>
+                
+                <div className="grid md:grid-cols-2 gap-4 mb-4">
+                  <div className="p-3 bg-rose-50 rounded-lg border border-rose-100">
+                    <div className="text-xs text-rose-500 font-bold mb-1 uppercase tracking-wider">Original (原句)</div>
+                    <div className="text-rose-900 line-through decoration-rose-400">{error.original}</div>
+                  </div>
+                  <div className="p-3 bg-emerald-50 rounded-lg border border-emerald-100 relative">
+                     <ArrowRight className="absolute -left-6 top-1/2 -translate-y-1/2 text-slate-300 hidden md:block" />
+                    <div className="text-xs text-emerald-500 font-bold mb-1 uppercase tracking-wider">Correction (改正)</div>
+                    <div className="text-emerald-900 font-medium">{error.corrected}</div>
+                  </div>
+                </div>
+                
+                <div className="text-sm text-slate-600 bg-slate-50 p-3 rounded-lg flex gap-2">
+                  <span className="font-bold text-slate-700 shrink-0">解析:</span>
+                  {error.explanation}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* VIEW: PHRASE BANK */}
+        {activeTab === 'vocab' && (
+          <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
+            
+            {/* Good Phrases Cloud */}
+            <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
+              <h3 className="text-lg font-bold mb-4 flex items-center gap-2 text-indigo-700">
+                <Star className="fill-indigo-500 text-indigo-500" /> 
+                佳词积累 (Good Phrases Detected)
+              </h3>
+              <div className="flex flex-wrap gap-2">
+                {reportData.goodPhrases.map((phrase, idx) => (
+                  <span key={idx} className="px-3 py-1.5 bg-indigo-50 text-indigo-700 rounded-full text-sm font-medium border border-indigo-100">
+                    {phrase}
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            {/* Emotion Upgrade Table */}
+            <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
+              <h3 className="text-lg font-bold mb-4 flex items-center gap-2 text-pink-700">
+                <TrendingUp className="text-pink-500" />
+                描写升级 (Emotion Enhancement)
+              </h3>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="border-b border-slate-200">
+                      <th className="py-3 px-4 text-slate-500 text-sm font-semibold w-1/4">场景/情绪</th>
+                      <th className="py-3 px-4 text-slate-500 text-sm font-semibold w-1/4">基础表达</th>
+                      <th className="py-3 px-4 text-slate-500 text-sm font-semibold">升级表达 (推荐)</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {reportData.emotionUpgrades.map((item, idx) => (
+                      <tr key={idx} className="border-b border-slate-100 last:border-0 hover:bg-slate-50">
+                        <td className="py-4 px-4 font-medium text-slate-800">{item.category}</td>
+                        <td className="py-4 px-4 text-slate-500">{item.basic}</td>
+                        <td className="py-4 px-4 text-pink-700 font-medium">{item.advanced}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* VIEW: REWRITTEN ESSAY */}
+        {activeTab === 'essay' && (
+          <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
+             <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 mb-6 flex items-start gap-3">
+                <PenTool className="text-blue-600 shrink-0 mt-0.5" />
+                <p className="text-blue-800 text-sm">
+                  <strong>范文赏析 (带拼音)：</strong> 下文已为你添加拼音。请注意：<span className="text-emerald-800 bg-emerald-100 px-1 rounded font-bold mx-1">绿色高亮</span> 处是好词好句。把鼠标悬停在这些区域可查看详细说明。
+                </p>
+             </div>
+
+            <article className="bg-white p-6 md:p-12 rounded-2xl shadow-sm border border-slate-200 leading-[3] text-lg text-slate-800 font-serif relative">
+              <div className="absolute top-0 right-0 p-4 opacity-10 pointer-events-none">
+                 <FileText size={120} />
+              </div>
+              
+              {reportData.essayParagraphs.map((para, pIdx) => (
+                <p key={pIdx} className="mb-8 indent-12 text-justify">
+                  {para.map((segment, sIdx) => (
+                    <PinyinRuby 
+                      key={sIdx} 
+                      text={segment.text} 
+                      pinyin={segment.pinyin} 
+                      type={segment.type} 
+                      note={segment.note} 
+                    />
+                  ))}
+                </p>
+              ))}
+            </article>
+          </div>
+        )}
+
+      </main>
+    </div>
+  );
+}
